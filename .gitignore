@@ -1,0 +1,7 @@
+node_modules
+dist
+*.tsbuildinfo
+.codex_last.txt
+SPEC.md
+.codex_last.txt
+*.tsbuildinfo
