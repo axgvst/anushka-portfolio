@@ -3,11 +3,17 @@ import { work } from '../content';
 import { useMediaQuery, useReducedMotion } from '../hooks/useMediaQuery';
 import { Artwork } from './Artwork';
 import { Corners } from './Corners';
+import { RevealText } from './RevealText';
 
 const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value));
 const speed = 0.86;
 
-export function Work({ onOpen }: { onOpen: (index: number, trigger: HTMLButtonElement) => void }) {
+type WorkProps = {
+  pushedCard: number | null;
+  onOpen: (index: number, trigger: HTMLButtonElement) => void;
+};
+
+export function Work({ pushedCard, onOpen }: WorkProps) {
   const wide = useMediaQuery('(min-width: 900px)');
   const reduced = useReducedMotion();
   const desktop = wide && !reduced;
@@ -16,7 +22,8 @@ export function Work({ onOpen }: { onOpen: (index: number, trigger: HTMLButtonEl
   const track = useRef<HTMLDivElement>(null);
   const progress = useRef<HTMLSpanElement>(null);
   const navigate = useRef<(index: number, immediate?: boolean) => void>(() => {});
-  const [index, setIndex] = useState(0);
+  const [{ index, previous }, setSelection] = useState<{ index: number; previous: number | null }>({ index: 0, previous: null });
+  const last = work[work.length - 1].index;
 
   useLayoutEffect(() => {
     const section = wrapper.current;
@@ -38,8 +45,8 @@ export function Work({ onOpen }: { onOpen: (index: number, trigger: HTMLButtonEl
         Math.abs(offset - value) < Math.abs(anchors[closest] - value) ? i : closest
       ), 0);
       if (nearest !== active) {
+        setSelection({ index: nearest, previous: active });
         active = nearest;
-        setIndex(nearest);
       }
     };
     const target = () => desktop
@@ -106,18 +113,18 @@ export function Work({ onOpen }: { onOpen: (index: number, trigger: HTMLButtonEl
       strip.style.removeProperty('transform');
       section.style.removeProperty('--work-travel');
       view.style.removeProperty('--last-card-space');
-      setIndex(0);
+      setSelection({ index: 0, previous: null });
     };
   }, [desktop, reduced]);
 
   return (
-    <section id="work" ref={wrapper} className={`gallery-section work${desktop ? ' work-scroll' : ''}`} aria-labelledby="work-heading">
+    <section id="work" ref={wrapper} className={`gallery-section work${desktop ? ' work-scroll' : ''}`} aria-labelledby="work-heading" data-pushin={pushedCard === null ? undefined : 'true'}>
       <div className="work-sticky">
         <div className="container work-inner">
           <header className="work-header">
-            <h2 className="section-index mono" id="work-heading"><span>03</span> — Selected Work</h2>
+            <RevealText as="h2" id="work-heading" className="section-index mono" text="03 — Selected Work" accentFirst />
             <div className="work-controls">
-              <span className="work-counter mono" aria-live="polite">{work[index].index} <span>/</span> {work[work.length - 1].index}</span>
+              <span className="work-counter visually-hidden" aria-live="polite">{work[index].index} / {last}</span>
               <span className="work-progress" aria-hidden="true"><span ref={progress} /></span>
               <button className="index-button mono" type="button" onClick={() => navigate.current(index - 1)} disabled={index === 0} aria-controls="work-track">
                 <span aria-hidden="true">←</span> Prev
@@ -134,6 +141,7 @@ export function Work({ onOpen }: { onOpen: (index: number, trigger: HTMLButtonEl
                   type="button"
                   key={item.id}
                   className="work-card"
+                  data-pushed={pushedCard === itemIndex ? 'true' : undefined}
                   aria-haspopup="dialog"
                   aria-label={`Read dossier: ${item.title}`}
                   onFocus={(event) => {
@@ -159,6 +167,14 @@ export function Work({ onOpen }: { onOpen: (index: number, trigger: HTMLButtonEl
                 </button>
               ))}
             </div>
+          </div>
+          <div className="work-anchor" aria-hidden="true">
+            <span className="work-anchor-index mono">{work[index].index} / {last}</span>
+            <div className="work-anchor-titles">
+              {!reduced && previous !== null && <span key={`out-${previous}-${index}`} className="work-anchor-out">{work[previous].title}</span>}
+              <span key={index} className={!reduced && previous !== null ? 'work-anchor-in' : undefined}>{work[index].title}</span>
+            </div>
+            <span key={index} className={`work-anchor-rule${!reduced && previous !== null ? ' is-growing' : ''}`} />
           </div>
         </div>
       </div>

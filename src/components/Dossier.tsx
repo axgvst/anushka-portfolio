@@ -1,17 +1,19 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { work } from '../content';
 import { useReducedMotion } from '../hooks/useMediaQuery';
-import { useScrollLock } from '../hooks/useScrollLock';
 
-type DossierProps = { index: number; onChange: (index: number) => void; onClose: () => void };
+type DossierProps = { index: number; onChange: (index: number) => void; onClosing: () => void; onClose: () => void };
 
-export function Dossier({ index, onChange, onClose }: DossierProps) {
+export function Dossier({ index, onChange, onClosing, onClose }: DossierProps) {
   const item = work[index];
   const [closing, setClosing] = useState(false);
   const dialog = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const reduced = useReducedMotion();
-  useScrollLock(true);
+  const close = useCallback(() => {
+    setClosing(true);
+    onClosing();
+  }, [onClosing]);
 
   useLayoutEffect(() => {
     if (!dialog.current) return;
@@ -32,7 +34,7 @@ export function Dossier({ index, onChange, onClose }: DossierProps) {
     const keydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        setClosing(true);
+        close();
       }
       if (event.key !== 'Tab' || !dialog.current) return;
       const buttons = Array.from(dialog.current.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
@@ -49,15 +51,15 @@ export function Dossier({ index, onChange, onClose }: DossierProps) {
     };
     window.addEventListener('keydown', keydown);
     return () => window.removeEventListener('keydown', keydown);
-  }, []);
+  }, [close]);
 
   return (
     <div className={`dossier-layer${closing ? ' is-closing' : ''}`}>
-      <div className="dossier-scrim" aria-hidden="true" onClick={() => setClosing(true)} />
+      <div className="dossier-scrim" aria-hidden="true" onClick={close} />
       <div className="dossier" ref={dialog} role="dialog" aria-modal="true" aria-labelledby="dossier-title">
         <div className="dossier-top">
           <span className="mono dossier-index">{item.index} / {work[work.length - 1].index}</span>
-          <button className="dossier-close" ref={closeButton} type="button" aria-label="Close dossier" onClick={() => setClosing(true)}>×</button>
+          <button className="dossier-close" ref={closeButton} type="button" aria-label="Close dossier" onClick={close}>×</button>
         </div>
         <div className="dossier-copy" key={item.id}>
           <header className="dossier-heading">

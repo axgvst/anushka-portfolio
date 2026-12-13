@@ -1,6 +1,7 @@
 import { capabilities, education, profile } from '../content';
 import { useInView } from '../hooks/useInView';
 import { Corners } from './Corners';
+import { RevealText } from './RevealText';
 
 const groups = [
   { label: 'Practice', values: capabilities.practice },
@@ -14,8 +15,8 @@ export function Contact() {
   return (
     <section id="contact" className="gallery-section contact" ref={reveal} aria-labelledby="contact-heading">
       <div className="container">
-        <header className="section-heading" data-reveal>
-          <h2 id="contact-heading" className="section-index mono"><span>04</span> — Education, Capabilities &amp; Contact</h2>
+        <header className="section-heading">
+          <RevealText as="h2" id="contact-heading" className="section-index mono" text="04 — Education, Capabilities & Contact" accentFirst />
         </header>
         <div className="education-grid" data-reveal>
           {education.map(({ school, degree, detail, note }) => (
@@ -38,7 +39,7 @@ export function Contact() {
         </div>
         <div className="contact-card" data-reveal>
           <span className="inscription-diamond" aria-hidden="true" />
-          <h3>Let's talk.</h3>
+          <RevealText as="h3" text="Let's talk." />
           <a className="contact-email" href={`mailto:${profile.email}`}>{profile.email}</a>
           <div className="contact-links mono">
             <a href={profile.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn <span aria-hidden="true">↗</span></a>

@@ -1,6 +1,7 @@
 import { curatorialNote, profile } from '../content';
 import { useInView } from '../hooks/useInView';
 import { Corners } from './Corners';
+import { RevealText } from './RevealText';
 
 export function About() {
   const reveal = useInView<HTMLElement>();
@@ -8,11 +9,9 @@ export function About() {
   return (
     <section id="about" className="gallery-section about" aria-labelledby="about-heading" ref={reveal}>
       <div className="container editorial-grid">
-        <div data-reveal>
-          <h2 id="about-heading" className="section-index mono"><span>01</span> — Curatorial Note</h2>
-        </div>
+        <div><RevealText as="h2" id="about-heading" className="section-index mono" text="01 — Curatorial Note" accentFirst /></div>
         <div className="about-content">
-          <p className="about-lede" data-reveal>{curatorialNote.lede}</p>
+          <RevealText as="p" className="about-lede" text={curatorialNote.lede} />
           <div className="about-prose" data-reveal>
             {curatorialNote.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
           </div>
@@ -25,7 +24,7 @@ export function About() {
             </dl>
           </div>
           <div className="about-summary" data-reveal>
-            <h3 className="mono">In her words</h3>
+            <RevealText as="h3" className="mono" text="In her words" />
             <p>{profile.summary}</p>
           </div>
         </div>

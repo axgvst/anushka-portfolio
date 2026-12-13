@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { profile } from '../content';
 import { useReducedMotion } from '../hooks/useMediaQuery';
 import { useScrollLock } from '../hooks/useScrollLock';
@@ -7,10 +7,15 @@ import { Corners } from './Corners';
 
 type Pose = { x: number; y: number; angle: number };
 type Drag = { id: number; x: number; y: number; movement: number };
+type Ripple = { x: number; y: number; radius: number };
+
+const tagTransform = ({ x, y, angle }: Pose) => `translate3d(${x}px, ${y}px, 0) rotate(${angle}deg)`;
 
 export function Opener({ onEnter }: { onEnter: () => void }) {
   const reduced = useReducedMotion();
-  const [leaving, setLeaving] = useState(false);
+  const [origin, setOrigin] = useState<Ripple | null>(null);
+  const leaving = origin !== null;
+  const ripple = !reduced && origin;
   const curtain = useRef<HTMLDivElement>(null);
   const tag = useRef<HTMLButtonElement>(null);
   const string = useRef<SVGPathElement>(null);
@@ -26,13 +31,25 @@ export function Opener({ onEnter }: { onEnter: () => void }) {
     curtain.current?.focus({ preventScroll: true });
   }, []);
 
-  function enter() {
-    if (snapAt.current !== null) return;
+  const enter = useCallback((pulled = false) => {
+    const button = tag.current;
+    const element = curtain.current;
+    if (snapAt.current !== null || !button || !element) return;
     drag.current = null;
     snappedPose.current = { ...pose.current };
+    const width = element.clientWidth;
+    const height = element.clientHeight;
+    let x = width / 2;
+    let y = button.offsetTop + button.offsetHeight / 2;
+    if (pulled) {
+      button.style.transform = tagTransform(pose.current);
+      const bounds = button.getBoundingClientRect();
+      x = bounds.left + bounds.width / 2;
+      y = bounds.top + bounds.height / 2;
+    }
     snapAt.current = performance.now();
-    setLeaving(true);
-  }
+    setOrigin({ x, y, radius: Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) + 12 });
+  }, []);
 
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
@@ -42,7 +59,7 @@ export function Opener({ onEnter }: { onEnter: () => void }) {
     };
     window.addEventListener('keydown', keydown);
     return () => window.removeEventListener('keydown', keydown);
-  }, []);
+  }, [enter]);
 
   useEffect(() => {
     const button = tag.current;
@@ -97,9 +114,9 @@ export function Opener({ onEnter }: { onEnter: () => void }) {
         cordX = current.x;
         cordY = hole + current.y;
       }
-      button.style.transform = reduced ? '' : `translate3d(${current.x}px, ${current.y}px, 0) rotate(${current.angle}deg)`;
+      button.style.transform = reduced ? '' : tagTransform(current);
       cord.setAttribute('d', `M ${center} 0 Q ${center + cordX * 0.18} ${cordY * 0.58} ${center + cordX} ${cordY}`);
-      if (snapTime !== null && snapTime >= (reduced ? 230 : 1450)) {
+      if (snapTime !== null && snapTime >= (reduced ? 230 : 1320)) {
         if (!didEnter.current) {
           didEnter.current = true;
           onEnter();
@@ -139,7 +156,7 @@ export function Opener({ onEnter }: { onEnter: () => void }) {
     if (!cancelled) pull(event);
     drag.current = null;
     if (!cancelled && (pointer.movement < 6 || pose.current.y >= 120)) {
-      enter();
+      enter(pointer.movement >= 6);
     } else {
       spring.current = { x: 0, y: 0, angle: 0 };
     }
@@ -148,35 +165,56 @@ export function Opener({ onEnter }: { onEnter: () => void }) {
   const initials = profile.name.split(' ').map((name) => `${name[0]}.`).join('');
 
   return (
-    <div className={`opener${leaving ? ' is-leaving' : ''}`} ref={curtain} role="dialog" aria-modal="true" aria-labelledby="opener-name" tabIndex={-1}>
-      <div className="opener-mat" aria-hidden="true"><Corners /></div>
-      <svg className="opener-cord" aria-hidden="true"><path ref={string} /></svg>
-      <button
-        className="museum-tag"
-        type="button"
-        ref={tag}
-        onPointerDown={begin}
-        onPointerMove={pull}
-        onPointerUp={release}
-        onPointerCancel={(event) => release(event, true)}
-        onLostPointerCapture={(event) => release(event, true)}
-        onClick={(event) => { if (reduced || event.detail === 0) enter(); }}
-        aria-label="Pull to enter"
-      >
-        <span className="tag-hole" />
-        <span className="tag-monogram" aria-hidden="true">{initials}</span>
-        <span className="tag-rule" />
-        <span className="tag-label mono">Pull to enter</span>
-        <span className="tag-arrow" aria-hidden="true">↓</span>
-      </button>
-      <div className="opener-title">
-        <p className="mono"><span className="inscription-diamond" aria-hidden="true" />A Portfolio Exhibition</p>
-        <p id="opener-name">{profile.name}</p>
-        <p className="mono">{profile.positioning}</p>
+    <div
+      className={`opener${leaving ? ' is-leaving' : ''}`}
+      ref={curtain}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="opener-name"
+      tabIndex={-1}
+      data-ripple={ripple ? 'true' : undefined}
+    >
+      <div className="opener-curtain" style={ripple ? {
+        '--ripple-x': `${ripple.x}px`,
+        '--ripple-y': `${ripple.y}px`,
+        '--ripple-end': `${ripple.radius}px`,
+      } as CSSProperties : undefined}>
+        <div className="opener-mat" aria-hidden="true"><Corners /></div>
+        <svg className="opener-cord" aria-hidden="true"><path ref={string} /></svg>
+        <button
+          className="museum-tag"
+          type="button"
+          ref={tag}
+          onPointerDown={begin}
+          onPointerMove={pull}
+          onPointerUp={release}
+          onPointerCancel={(event) => release(event, true)}
+          onLostPointerCapture={(event) => release(event, true)}
+          onClick={(event) => { if (reduced || event.detail === 0) enter(); }}
+          aria-label="Pull to enter"
+        >
+          <span className="tag-hole" />
+          <span className="tag-monogram" aria-hidden="true">{initials}</span>
+          <span className="tag-rule" />
+          <span className="tag-label mono">Pull to enter</span>
+          <span className="tag-arrow" aria-hidden="true">↓</span>
+        </button>
+        <div className="opener-title">
+          <p className="mono"><span className="inscription-diamond" aria-hidden="true" />A Portfolio Exhibition</p>
+          <p id="opener-name">{profile.name}</p>
+          <p className="mono">{profile.positioning}</p>
+        </div>
+        <button className="enter-button mono" type="button" onClick={() => enter()}>
+          Enter Exhibition <span aria-hidden="true">→</span>
+        </button>
       </div>
-      <button className="enter-button mono" type="button" onClick={enter}>
-        Enter Exhibition <span aria-hidden="true">→</span>
-      </button>
+      {ripple && (
+        <svg className="opener-rings" aria-hidden="true">
+          {[0, 1, 2, 3].map((ring) => (
+            <ellipse key={ring} cx={ripple.x} cy={ripple.y} rx={ripple.radius} ry={ripple.radius * 0.96} vectorEffect="non-scaling-stroke" />
+          ))}
+        </svg>
+      )}
     </div>
   );
 }

@@ -1,16 +1,15 @@
 import { profile } from '../content';
 import { Corners } from './Corners';
 import { ParticlePortrait } from './ParticlePortrait';
+import { RevealText } from './RevealText';
 
 export function Hero({ start }: { start: boolean }) {
-  const [firstName, ...lastName] = profile.name.split(' ');
-
   return (
     <section className="hero" aria-labelledby="hero-name">
       <div className="hero-inner container">
         <div className="hero-copy">
           <p className="mono hero-index"><span className="inscription-diamond" aria-hidden="true" />Nº 001 <span aria-hidden="true">—</span> Portrait of the Candidate</p>
-          <h1 id="hero-name">{firstName} <em>{lastName.join(' ')}</em></h1>
+          <RevealText as="h1" id="hero-name" text={profile.name} start={start} name />
           <div className="hero-rule" aria-hidden="true" />
           <p className="hero-position">{profile.positioning} <span>— {profile.program}</span></p>
           <p className="mono hero-location">{profile.location}</p>

@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { PointerEvent } from 'react';
+import type { CSSProperties, PointerEvent } from 'react';
 import { experience } from '../content';
 import type { Role } from '../content';
 import { useInView } from '../hooks/useInView';
 import { useMediaQuery, useReducedMotion } from '../hooks/useMediaQuery';
 import { Corners } from './Corners';
+import { RevealText } from './RevealText';
 
 function RoleDetails({ role }: { role: Role }) {
   return (
@@ -40,11 +41,12 @@ export function Experience() {
     if (!element) return;
     const update = () => {
       const markers = element.querySelectorAll<HTMLElement>('.rail-marker');
-      const first = markers[0]?.getBoundingClientRect().top ?? 0;
-      const last = markers[markers.length - 1]?.getBoundingClientRect().top ?? first;
-      const current = markers[selected]?.getBoundingClientRect().top ?? first;
-      const offset = first - element.getBoundingClientRect().top + 4;
-      element.style.setProperty('--rail-top', `${offset}px`);
+      const markerTop = (marker: HTMLElement) => marker.offsetTop + marker.parentElement!.offsetTop;
+      const first = markerTop(markers[0]);
+      const last = markerTop(markers[markers.length - 1]);
+      const activeIndex = mobile ? expanded : selected;
+      const current = activeIndex === null ? first : markerTop(markers[activeIndex]);
+      element.style.setProperty('--rail-top', `${first + 4}px`);
       element.style.setProperty('--rail-height', `${last - first}px`);
       element.style.setProperty('--rail-fill', `${current - first}px`);
     };
@@ -78,8 +80,8 @@ export function Experience() {
   return (
     <section id="experience" className="gallery-section experience" ref={reveal} aria-labelledby="experience-heading">
       <div className="container">
-        <header className="section-heading" data-reveal>
-          <h2 className="section-index mono" id="experience-heading"><span>02</span> — Experience</h2>
+        <header className="section-heading">
+          <RevealText as="h2" id="experience-heading" className="section-index mono" text="02 — Experience" accentFirst />
         </header>
         <div className="experience-layout">
           <div className="experience-rail" ref={rail} data-reveal>
@@ -108,7 +110,7 @@ export function Experience() {
                     onPointerMove={movePreview}
                     onPointerLeave={() => setPreview(null)}
                   >
-                    <span className="rail-marker" aria-hidden="true" />
+                    <span className="rail-marker" style={{ '--marker-delay': `${index * 80}ms` } as CSSProperties} aria-hidden="true" />
                     <span className="experience-row-copy">
                       <span className="mono rail-date">{role.dates}</span>
                       <span className="rail-org">{role.org}</span>
